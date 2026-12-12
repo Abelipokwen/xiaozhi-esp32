@@ -8,6 +8,8 @@
 #include "mcp_server.h"
 #include "lamp_controller.h"
 #include "led/single_led.h"
+#include <esp_lcd_ili9341.h>
+
 
 #include <esp_log.h>
 #include <driver/i2c_master.h>
