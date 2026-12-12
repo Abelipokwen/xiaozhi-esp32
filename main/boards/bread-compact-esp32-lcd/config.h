@@ -55,8 +55,8 @@
 #define LCD_TYPE_ST7789_SERIAL
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
-#define DISPLAY_MIRROR_X false
-#define DISPLAY_MIRROR_Y false
+#define DISPLAY_MIRROR_X false   // Tukar ke true jika terbalik kiri-kanan
+#define DISPLAY_MIRROR_Y true    // Tukar ke false jika terbalik atas-bawah
 #define DISPLAY_SWAP_XY false
 #define DISPLAY_INVERT_COLOR    true
 #define DISPLAY_RGB_ORDER  LCD_RGB_ELEMENT_ORDER_RGB
@@ -70,8 +70,8 @@
 #define LCD_TYPE_ST7789_SERIAL
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
-#define DISPLAY_MIRROR_X false
-#define DISPLAY_MIRROR_Y false
+#define DISPLAY_MIRROR_X false   // Tukar ke true jika terbalik kiri-kanan
+#define DISPLAY_MIRROR_Y true    // Tukar ke false jika terbalik atas-bawah
 #define DISPLAY_SWAP_XY false
 #define DISPLAY_INVERT_COLOR    false
 #define DISPLAY_RGB_ORDER  LCD_RGB_ELEMENT_ORDER_RGB
