@@ -169,8 +169,9 @@
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
 
-#define DISPLAY_MIRROR_X true
-#define DISPLAY_MIRROR_Y false
+#define DISPLAY_MIRROR_X false   // Tukar ke true jika terbalik kiri-kanan
+#define DISPLAY_MIRROR_Y true    // Tukar ke false jika terbalik atas-bawah
+
 #define DISPLAY_SWAP_XY true
 #define DISPLAY_INVERT_COLOR    true
 #define DISPLAY_RGB_ORDER  LCD_RGB_ELEMENT_ORDER_RGB
@@ -185,8 +186,9 @@
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
 
-#define DISPLAY_MIRROR_X true
-#define DISPLAY_MIRROR_Y true
+#define DISPLAY_MIRROR_X false   // Tukar ke true jika terbalik kiri-kanan
+#define DISPLAY_MIRROR_Y true    // Tukar ke false jika terbalik atas-bawah
+
 #define DISPLAY_SWAP_XY false
 #define DISPLAY_INVERT_COLOR    false
 #define DISPLAY_RGB_ORDER  LCD_RGB_ELEMENT_ORDER_RGB
@@ -201,8 +203,9 @@
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
 
-#define DISPLAY_MIRROR_X true
-#define DISPLAY_MIRROR_Y true
+#define DISPLAY_MIRROR_X false   // Tukar ke true jika terbalik kiri-kanan
+#define DISPLAY_MIRROR_Y true    // Tukar ke false jika terbalik atas-bawah
+
 #define DISPLAY_SWAP_XY false
 #define DISPLAY_INVERT_COLOR  false
 #define DISPLAY_RGB_ORDER  LCD_RGB_ELEMENT_ORDER_BGR
@@ -247,8 +250,9 @@
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
 
-#define DISPLAY_MIRROR_X true
-#define DISPLAY_MIRROR_Y false
+#define DISPLAY_MIRROR_X false   // Tukar ke true jika terbalik kiri-kanan
+#define DISPLAY_MIRROR_Y true    // Tukar ke false jika terbalik atas-bawah
+
 #define DISPLAY_SWAP_XY false
 #define DISPLAY_INVERT_COLOR    true
 #define DISPLAY_RGB_ORDER  LCD_RGB_ELEMENT_ORDER_BGR
@@ -278,8 +282,9 @@
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
 
-#define DISPLAY_MIRROR_X true
-#define DISPLAY_MIRROR_Y false
+#define DISPLAY_MIRROR_X false   // Tukar ke true jika terbalik kiri-kanan
+#define DISPLAY_MIRROR_Y true    // Tukar ke false jika terbalik atas-bawah
+
 #define DISPLAY_SWAP_XY false
 #define DISPLAY_INVERT_COLOR    true
 #define DISPLAY_RGB_ORDER  LCD_RGB_ELEMENT_ORDER_BGR
