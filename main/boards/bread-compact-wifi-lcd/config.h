@@ -50,6 +50,7 @@
 #define LCD_TYPE_ST7789_SERIAL
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X false
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY false
@@ -65,6 +66,7 @@
 #define LCD_TYPE_ST7789_SERIAL
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X false
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY false
@@ -77,9 +79,9 @@
 #endif
 
 #ifdef CONFIG_LCD_ST7789_170X320
-#define LCD_TYPE_ST7789_SERIAL
-#define DISPLAY_WIDTH   170
+#define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X false
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY false
@@ -93,8 +95,9 @@
 
 #ifdef CONFIG_LCD_ST7789_172X320
 #define LCD_TYPE_ST7789_SERIAL
-#define DISPLAY_WIDTH   172
+#define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X false
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY false
@@ -109,7 +112,8 @@
 #ifdef CONFIG_LCD_ST7789_240X280
 #define LCD_TYPE_ST7789_SERIAL
 #define DISPLAY_WIDTH   240
-#define DISPLAY_HEIGHT  280
+#define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X false
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY false
@@ -124,7 +128,8 @@
 #ifdef CONFIG_LCD_ST7789_240X240
 #define LCD_TYPE_ST7789_SERIAL
 #define DISPLAY_WIDTH   240
-#define DISPLAY_HEIGHT  240
+#define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X false
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY false
@@ -139,7 +144,8 @@
 #ifdef CONFIG_LCD_ST7789_240X240_7PIN
 #define LCD_TYPE_ST7789_SERIAL
 #define DISPLAY_WIDTH   240
-#define DISPLAY_HEIGHT  240
+#define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X false
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY false
@@ -154,7 +160,8 @@
 #ifdef CONFIG_LCD_ST7789_240X135
 #define LCD_TYPE_ST7789_SERIAL
 #define DISPLAY_WIDTH   240
-#define DISPLAY_HEIGHT  135
+#define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X true
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY true
@@ -168,8 +175,9 @@
 
 #ifdef CONFIG_LCD_ST7735_128X160
 #define LCD_TYPE_ST7789_SERIAL
-#define DISPLAY_WIDTH   128
-#define DISPLAY_HEIGHT  160
+#define DISPLAY_WIDTH   240
+#define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X true
 #define DISPLAY_MIRROR_Y true
 #define DISPLAY_SWAP_XY false
@@ -183,8 +191,9 @@
 
 #ifdef CONFIG_LCD_ST7735_128X128
 #define LCD_TYPE_ST7789_SERIAL
-#define DISPLAY_WIDTH   128
-#define DISPLAY_HEIGHT  128
+#define DISPLAY_WIDTH   240
+#define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X true
 #define DISPLAY_MIRROR_Y true
 #define DISPLAY_SWAP_XY false
@@ -230,6 +239,7 @@
 #define LCD_TYPE_ILI9341_SERIAL
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X true
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY false
@@ -259,7 +269,8 @@
 #ifdef CONFIG_LCD_GC9A01_240X240
 #define LCD_TYPE_GC9A01_SERIAL
 #define DISPLAY_WIDTH   240
-#define DISPLAY_HEIGHT  240
+#define DISPLAY_HEIGHT  320
+
 #define DISPLAY_MIRROR_X true
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY false
