@@ -6,9 +6,7 @@
             "name": "bread-compact-wifi-lcd",
             "sdkconfig_append": [
                 "CONFIG_LCD_ST7789_240X320=y",
-                "CONFIG_USE_CUSTOM_WAKE_WORD=y",
-                "CONFIG_CUSTOM_WAKE_WORD='hai e bot'",
-                "CONFIG_CUSTOM_WAKE_WORD_DISPLAY='Hai Ebot'"
+                "CONFIG_USE_CUSTOM_WAKE_WORD=y"
             ]
         }
     ]
