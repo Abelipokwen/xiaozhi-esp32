@@ -268,8 +268,8 @@
 #define LCD_TYPE_ILI9341_SERIAL
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  320
-#define DISPLAY_MIRROR_X true
-#define DISPLAY_MIRROR_Y false
+#define DISPLAY_MIRROR_X false
+#define DISPLAY_MIRROR_Y true
 #define DISPLAY_SWAP_XY false
 #define DISPLAY_INVERT_COLOR    false
 #define DISPLAY_RGB_ORDER  LCD_RGB_ELEMENT_ORDER_BGR
@@ -309,6 +309,8 @@
 #define DISPLAY_BACKLIGHT_OUTPUT_INVERT false
 #define DISPLAY_SPI_MODE 0
 #endif
+
+
 
 
 // A MCP Test: Control a lamp
