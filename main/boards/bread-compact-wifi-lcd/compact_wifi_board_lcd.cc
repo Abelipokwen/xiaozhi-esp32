@@ -71,6 +71,28 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
+    #define RS232_UART_NUM UART_NUM_1
+    #define RS232_TX_PIN   GPIO_NUM_17
+    #define RS232_RX_PIN   GPIO_NUM_18
+    #define RS232_BAUD     9600 // Tukar ikut keperluan peranti RS232 anda (cth: 9600 atau 115200)
+    
+    void InitRS232() {
+        uart_config_t uart_config = {
+            .baud_rate = RS232_BAUD,
+            .data_bits = UART_DATA_8_BITS,
+            .parity    = UART_PARITY_DISABLE,
+            .stop_bits = UART_STOP_BITS_1,
+            .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+            .source_clk = UART_SCLK_DEFAULT,
+        };
+        
+        // Pasang pemacu UART dengan penimbal (buffer) 1024 bait
+        uart_driver_install(RS232_UART_NUM, 1024, 1024, 0, NULL, 0);
+        uart_param_config(RS232_UART_NUM, &uart_config);
+        uart_set_pin(RS232_UART_NUM, RS232_TX_PIN, RS232_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    }
+
+
     void InitializeSpi() {
         spi_bus_config_t buscfg = {};
         buscfg.mosi_io_num = DISPLAY_MOSI_PIN;
