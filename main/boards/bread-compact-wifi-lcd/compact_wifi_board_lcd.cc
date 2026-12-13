@@ -71,6 +71,28 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
+
+  // Fungsi pembantu untuk menghantar kod reaksi ke pengawal luar (RS232 / UART)
+    void HantarReaksiKeUART(const std::string& emosi) {
+        if (emosi == "happy" || emosi == "laughing") {
+            const char* cmd = "GERAK_GEMBIRA\r\n"; // Atau kod hex servo anda
+            uart_write_bytes(UART_NUM_1, cmd, strlen(cmd));
+        } 
+        else if (emosi == "sad" || emosi == "crying") {
+            const char* cmd = "GERAK_SEDIH\r\n";
+            uart_write_bytes(UART_NUM_1, cmd, strlen(cmd));
+        }
+        else if (emosi == "thinking") {
+            const char* cmd = "GERAK_FIKIR\r\n";
+            uart_write_bytes(UART_NUM_1, cmd, strlen(cmd));
+        }
+        else {
+            const char* cmd = "GERAK_NEUTRAL\r\n";
+            uart_write_bytes(UART_NUM_1, cmd, strlen(cmd));
+        }
+    }
+
+
     #define RS232_UART_NUM UART_NUM_1
     #define RS232_TX_PIN   GPIO_NUM_17
     #define RS232_RX_PIN   GPIO_NUM_18
