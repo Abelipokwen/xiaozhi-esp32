@@ -20,6 +20,28 @@
 
 #include "driver/uart.h"
 #include <cstring>
+#include "driver/uart.h"
+#include <cstring>
+
+// Fungsi hantar teks ke ESP32 kedua
+void HantarKeESP32Kedua(const std::string& mesej) {
+    std::string data = mesej + "\n";
+    uart_write_bytes(UART_NUM_1, data.c_str(), data.length());
+}
+
+// Pembalut (Wrapper) untuk memintas setiap perubahan emosi pada skrin LCD
+class UartLcdDisplay : public SpiLcdDisplay {
+public:
+    using SpiLcdDisplay::SpiLcdDisplay; // Gunakan constructor asal SpiLcdDisplay
+
+    void SetEmotion(const char* emotion) override {
+        SpiLcdDisplay::SetEmotion(emotion); // Kekalkan paparan muka di LCD
+        if (emotion != nullptr) {
+            HantarKeESP32Kedua(std::string("EMO:") + emotion); // Hantar ke ESP32 kedua
+        }
+    }
+};
+
 
 
 #if defined(LCD_TYPE_ILI9341_SERIAL)
@@ -72,47 +94,17 @@ private:
     LcdDisplay* display_;
 
 
-  // Fungsi pembantu untuk menghantar kod reaksi ke pengawal luar (RS232 / UART)
-    void HantarReaksiKeUART(const std::string& emosi) {
-        if (emosi == "happy" || emosi == "laughing") {
-            const char* cmd = "GERAK_GEMBIRA\r\n"; // Atau kod hex servo anda
-            uart_write_bytes(UART_NUM_1, cmd, strlen(cmd));
-        } 
-        else if (emosi == "sad" || emosi == "crying") {
-            const char* cmd = "GERAK_SEDIH\r\n";
-            uart_write_bytes(UART_NUM_1, cmd, strlen(cmd));
-        }
-        else if (emosi == "thinking") {
-            const char* cmd = "GERAK_FIKIR\r\n";
-            uart_write_bytes(UART_NUM_1, cmd, strlen(cmd));
-        }
-        else {
-            const char* cmd = "GERAK_NEUTRAL\r\n";
-            uart_write_bytes(UART_NUM_1, cmd, strlen(cmd));
-        }
-    }
-
-
-    #define RS232_UART_NUM UART_NUM_1
-    #define RS232_TX_PIN   GPIO_NUM_17
-    #define RS232_RX_PIN   GPIO_NUM_18
-    #define RS232_BAUD     9600 // Tukar ikut keperluan peranti RS232 anda (cth: 9600 atau 115200)
-    
-    void InitRS232() {
-        uart_config_t uart_config = {
-            .baud_rate = RS232_BAUD,
-            .data_bits = UART_DATA_8_BITS,
-            .parity    = UART_PARITY_DISABLE,
-            .stop_bits = UART_STOP_BITS_1,
-            .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-            .source_clk = UART_SCLK_DEFAULT,
-        };
-        
-        // Pasang pemacu UART dengan penimbal (buffer) 1024 bait
-        uart_driver_install(RS232_UART_NUM, 1024, 1024, 0, NULL, 0);
-        uart_param_config(RS232_UART_NUM, &uart_config);
-        uart_set_pin(RS232_UART_NUM, RS232_TX_PIN, RS232_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
-    }
+uart_config_t uart_config = {
+    .baud_rate = 9600,
+    .data_bits = UART_DATA_8_BITS,
+    .parity    = UART_PARITY_DISABLE,
+    .stop_bits = UART_STOP_BITS_1,
+    .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+    .source_clk = UART_SCLK_DEFAULT,
+};
+uart_driver_install(UART_NUM_1, 1024, 0, 0, NULL, 0);
+uart_param_config(UART_NUM_1, &uart_config);
+uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_18, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
 
     void InitializeSpi() {
