@@ -16,7 +16,9 @@
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <driver/spi_common.h>
-#include "driver/uart.h"
+#include <driver/uart.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <cstring>
 
 #if defined(LCD_TYPE_ILI9341_SERIAL)
@@ -66,32 +68,32 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
-     // Fungsi pemantau setiap fasa perbuatan AI secara automatik
+    // Fungsi pemantau setiap fasa perbuatan AI secara automatik
     static void MonitorStateTask(void* arg) {
-        DeviceState last_state = kDeviceStateUnknown;
+        auto last_state = kDeviceStateUnknown;
         while (true) {
-            DeviceState current_state = Application::GetInstance().GetDeviceState();
+            auto current_state = Application::GetInstance().GetDeviceState();
             if (current_state != last_state) {
                 last_state = current_state;
                 
                 if (current_state == kDeviceStateListening) {
-                    const char* msg = "STATE:LISTENING\n"; // Sedia mendengar
+                    const char* msg = "STATE:LISTENING\n";
                     uart_write_bytes(UART_NUM_1, msg, strlen(msg));
                 } 
                 else if (current_state == kDeviceStateThinking) {
-                    const char* msg = "STATE:THINKING\n";  // Mula berfikir
+                    const char* msg = "STATE:THINKING\n";
                     uart_write_bytes(UART_NUM_1, msg, strlen(msg));
                 } 
                 else if (current_state == kDeviceStateSpeaking) {
-                    const char* msg = "STATE:SPEAKING\n";  // Tamat berfikir -> Mula bercakap!
+                    const char* msg = "STATE:SPEAKING\n";
                     uart_write_bytes(UART_NUM_1, msg, strlen(msg));
                 } 
                 else if (current_state == kDeviceStateIdle) {
-                    const char* msg = "STATE:IDLE\n";      // Tamat bercakap -> Posisi rehat
+                    const char* msg = "STATE:IDLE\n";
                     uart_write_bytes(UART_NUM_1, msg, strlen(msg));
                 }
             }
-            vTaskDelay(pdMS_TO_TICKS(50)); // Semak perubahan setiap 50ms
+            vTaskDelay(pdMS_TO_TICKS(50));
         }
     }
 
@@ -108,8 +110,8 @@ private:
         uart_param_config(UART_NUM_1, &uart_config);
         uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_18, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
-        // Aktifkan pemantau perbuatan secara automatik
-        xTaskCreate(MonitorStateTask, "monitor_state", 2048, NULL, 5, NULL);
+        // Aktifkan pemantau perbuatan secara automatik dengan saiz timbunan (stack) selamat 3072
+        xTaskCreate(MonitorStateTask, "monitor_state", 3072, NULL, 5, NULL);
     }
 
     void InitializeSpi() {
@@ -180,10 +182,9 @@ private:
     void InitializeTools() {
         static LampController lamp(LAMP_GPIO);
 
-        // Alat MCP untuk AI menghantar arahan lenggok/reaksi ke ESP32 kedua melalui TX (GPIO 17)
         auto& mcp_server = McpServer::GetInstance();
         mcp_server.AddTool("self.robot.action",
-            "Gerakkan badan atau kepala robot mengikut reaksi emosi atau arahan (contoh: gembira, sedih, angguk, menari)",
+            "Gerakkan badan atau kepala robot mengikut reaksi emosi atau arahan (contoh: lambai, angguk, gembira, tenang, fikir, menari)",
             PropertyList({
                 Property("aksi", kPropertyTypeString)
             }),
