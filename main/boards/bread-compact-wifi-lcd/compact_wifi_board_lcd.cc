@@ -11,14 +11,13 @@
 #include <esp_lcd_ili9341.h>
 
 #include <esp_log.h>
+#include <esp_timer.h>
 #include <driver/i2c_master.h>
 #include <esp_lcd_panel_vendor.h>
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <driver/spi_common.h>
 #include <driver/uart.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
 #include <cstring>
 
 #if defined(LCD_TYPE_ILI9341_SERIAL)
@@ -67,33 +66,32 @@ class CompactWifiBoardLCD : public WifiBoard {
 private:
     Button boot_button_;
     LcdDisplay* display_;
+    esp_timer_handle_t state_timer_ = nullptr;
 
-    // Fungsi pemantau setiap fasa perbuatan AI secara automatik
-    static void MonitorStateTask(void* arg) {
-        auto last_state = kDeviceStateUnknown;
-        while (true) {
-            auto current_state = Application::GetInstance().GetDeviceState();
-            if (current_state != last_state) {
-                last_state = current_state;
-                
-                if (current_state == kDeviceStateListening) {
-                    const char* msg = "STATE:LISTENING\n";
-                    uart_write_bytes(UART_NUM_1, msg, strlen(msg));
-                } 
-                else if (current_state == kDeviceStateThinking) {
-                    const char* msg = "STATE:THINKING\n";
-                    uart_write_bytes(UART_NUM_1, msg, strlen(msg));
-                } 
-                else if (current_state == kDeviceStateSpeaking) {
-                    const char* msg = "STATE:SPEAKING\n";
-                    uart_write_bytes(UART_NUM_1, msg, strlen(msg));
-                } 
-                else if (current_state == kDeviceStateIdle) {
-                    const char* msg = "STATE:IDLE\n";
-                    uart_write_bytes(UART_NUM_1, msg, strlen(msg));
-                }
+    // Pemasa ringkas yang menyemak fasa perbuatan AI setiap 100ms
+    static void CheckStateTimerCallback(void* arg) {
+        static int last_state = -1;
+        int current_state = static_cast<int>(Application::GetInstance().GetDeviceState());
+        
+        if (current_state != last_state) {
+            last_state = current_state;
+            
+            if (current_state == kDeviceStateListening) {
+                const char* msg = "STATE:LISTENING\n";
+                uart_write_bytes(UART_NUM_1, msg, strlen(msg));
+            } 
+            else if (current_state == kDeviceStateThinking) {
+                const char* msg = "STATE:THINKING\n";
+                uart_write_bytes(UART_NUM_1, msg, strlen(msg));
+            } 
+            else if (current_state == kDeviceStateSpeaking) {
+                const char* msg = "STATE:SPEAKING\n";
+                uart_write_bytes(UART_NUM_1, msg, strlen(msg));
+            } 
+            else if (current_state == kDeviceStateIdle) {
+                const char* msg = "STATE:IDLE\n";
+                uart_write_bytes(UART_NUM_1, msg, strlen(msg));
             }
-            vTaskDelay(pdMS_TO_TICKS(50));
         }
     }
 
@@ -110,8 +108,16 @@ private:
         uart_param_config(UART_NUM_1, &uart_config);
         uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_18, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
-        // Aktifkan pemantau perbuatan secara automatik dengan saiz timbunan (stack) selamat 3072
-        xTaskCreate(MonitorStateTask, "monitor_state", 3072, NULL, 5, NULL);
+        // Mulakan pemasa pemantau status (100,000 mikrosaat = 100ms)
+        esp_timer_create_args_t timer_args = {
+            .callback = &CheckStateTimerCallback,
+            .arg = nullptr,
+            .dispatch_method = ESP_TIMER_TASK,
+            .name = "uart_state_timer",
+            .skip_unhandled_events = true
+        };
+        esp_timer_create(&timer_args, &state_timer_);
+        esp_timer_start_periodic(state_timer_, 100000);
     }
 
     void InitializeSpi() {
