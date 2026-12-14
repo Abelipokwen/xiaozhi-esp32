@@ -18,6 +18,9 @@
 #include <esp_lcd_panel_ops.h>
 #include <driver/spi_common.h>
 
+#include "driver/uart.h"
+#include <cstring>
+
 #if defined(LCD_TYPE_ILI9341_SERIAL)
 #include "esp_lcd_ili9341.h"
 #endif
@@ -60,12 +63,43 @@ static const gc9a01_lcd_init_cmd_t gc9107_lcd_init_cmds[] = {
 #endif
  
 #define TAG "CompactWifiBoardLCD"
+// Fungsi hantar teks ke ESP32 kedua
+void HantarKeESP32Kedua(const std::string& mesej) {
+    std::string data = mesej + "\n";
+    uart_write_bytes(UART_NUM_1, data.c_str(), data.length());
+}
+
+// Pembalut (Wrapper) untuk memintas setiap perubahan emosi pada skrin LCD
+class UartLcdDisplay : public SpiLcdDisplay {
+public:
+    using SpiLcdDisplay::SpiLcdDisplay; // Gunakan constructor asal SpiLcdDisplay
+
+    void SetEmotion(const char* emotion) override {
+        SpiLcdDisplay::SetEmotion(emotion); // Kekalkan paparan muka di LCD
+        if (emotion != nullptr) {
+            HantarKeESP32Kedua(std::string("EMO:") + emotion); // Hantar ke ESP32 kedua
+        }
+    }
+};
 
 class CompactWifiBoardLCD : public WifiBoard {
 private:
  
     Button boot_button_;
     LcdDisplay* display_;
+
+    uart_config_t uart_config = {
+    .baud_rate = 9600,
+    .data_bits = UART_DATA_8_BITS,
+    .parity    = UART_PARITY_DISABLE,
+    .stop_bits = UART_STOP_BITS_1,
+    .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+    .source_clk = UART_SCLK_DEFAULT,
+};
+uart_driver_install(UART_NUM_1, 1024, 0, 0, NULL, 0);
+uart_param_config(UART_NUM_1, &uart_config);
+uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_18, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+
 
     void InitializeSpi() {
         spi_bus_config_t buscfg = {};
