@@ -17,9 +17,27 @@
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <driver/spi_common.h>
-
 #include "driver/uart.h"
 #include <cstring>
+
+// Fungsi hantar teks ke ESP32 kedua
+void HantarKeESP32Kedua(const std::string& mesej) {
+    std::string data = mesej + "\n";
+    uart_write_bytes(UART_NUM_1, data.c_str(), data.length());
+}
+
+// Pembalut (Wrapper) untuk memintas setiap perubahan emosi pada skrin LCD
+class UartLcdDisplay : public SpiLcdDisplay {
+public:
+    using SpiLcdDisplay::SpiLcdDisplay; // Gunakan constructor asal SpiLcdDisplay
+
+    void SetEmotion(const char* emotion) override {
+        SpiLcdDisplay::SetEmotion(emotion); // Kekalkan paparan muka di LCD
+        if (emotion != nullptr) {
+            HantarKeESP32Kedua(std::string("EMO:") + emotion); // Hantar ke ESP32 kedua
+        }
+    }
+};
 
 #if defined(LCD_TYPE_ILI9341_SERIAL)
 #include "esp_lcd_ili9341.h"
@@ -63,24 +81,6 @@ static const gc9a01_lcd_init_cmd_t gc9107_lcd_init_cmds[] = {
 #endif
  
 #define TAG "CompactWifiBoardLCD"
-// Fungsi hantar teks ke ESP32 kedua
-void HantarKeESP32Kedua(const std::string& mesej) {
-    std::string data = mesej + "\n";
-    uart_write_bytes(UART_NUM_1, data.c_str(), data.length());
-}
-
-// Pembalut (Wrapper) untuk memintas setiap perubahan emosi pada skrin LCD
-class UartLcdDisplay : public SpiLcdDisplay {
-public:
-    using SpiLcdDisplay::SpiLcdDisplay; // Gunakan constructor asal SpiLcdDisplay
-
-    void SetEmotion(const char* emotion) override {
-        SpiLcdDisplay::SetEmotion(emotion); // Kekalkan paparan muka di LCD
-        if (emotion != nullptr) {
-            HantarKeESP32Kedua(std::string("EMO:") + emotion); // Hantar ke ESP32 kedua
-        }
-    }
-};
 
 class CompactWifiBoardLCD : public WifiBoard {
 private:
