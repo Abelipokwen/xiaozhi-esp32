@@ -66,6 +66,35 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
+     // Fungsi pemantau setiap fasa perbuatan AI secara automatik
+    static void MonitorStateTask(void* arg) {
+        DeviceState last_state = kDeviceStateUnknown;
+        while (true) {
+            DeviceState current_state = Application::GetInstance().GetDeviceState();
+            if (current_state != last_state) {
+                last_state = current_state;
+                
+                if (current_state == kDeviceStateListening) {
+                    const char* msg = "STATE:LISTENING\n"; // Sedia mendengar
+                    uart_write_bytes(UART_NUM_1, msg, strlen(msg));
+                } 
+                else if (current_state == kDeviceStateThinking) {
+                    const char* msg = "STATE:THINKING\n";  // Mula berfikir
+                    uart_write_bytes(UART_NUM_1, msg, strlen(msg));
+                } 
+                else if (current_state == kDeviceStateSpeaking) {
+                    const char* msg = "STATE:SPEAKING\n";  // Tamat berfikir -> Mula bercakap!
+                    uart_write_bytes(UART_NUM_1, msg, strlen(msg));
+                } 
+                else if (current_state == kDeviceStateIdle) {
+                    const char* msg = "STATE:IDLE\n";      // Tamat bercakap -> Posisi rehat
+                    uart_write_bytes(UART_NUM_1, msg, strlen(msg));
+                }
+            }
+            vTaskDelay(pdMS_TO_TICKS(50)); // Semak perubahan setiap 50ms
+        }
+    }
+
     void InitializeUart() {
         uart_config_t uart_config = {
             .baud_rate = 9600,
@@ -78,6 +107,9 @@ private:
         uart_driver_install(UART_NUM_1, 1024, 0, 0, NULL, 0);
         uart_param_config(UART_NUM_1, &uart_config);
         uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_18, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+
+        // Aktifkan pemantau perbuatan secara automatik
+        xTaskCreate(MonitorStateTask, "monitor_state", 2048, NULL, 5, NULL);
     }
 
     void InitializeSpi() {
