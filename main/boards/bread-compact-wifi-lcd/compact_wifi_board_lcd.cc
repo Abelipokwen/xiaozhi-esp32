@@ -61,30 +61,6 @@ static const gc9a01_lcd_init_cmd_t gc9107_lcd_init_cmds[] = {
  
 #define TAG "CompactWifiBoardLCD"
 
-// Pembalut LED yang memintas setiap perubahan status AI dan menghantarnya ke UART
-class UartStateLed : public SingleLed {
-public:
-    using SingleLed::SingleLed;
-
-    void OnStateChanged() override {
-        SingleLed::OnStateChanged();
-        auto state = Application::GetInstance().GetDeviceState();
-        if (state == kDeviceStateListening) {
-            const char* msg = "STATE:LISTENING\n";
-            uart_write_bytes(UART_NUM_1, msg, strlen(msg));
-        } else if (state == kDeviceStateThinking) {
-            const char* msg = "STATE:THINKING\n";
-            uart_write_bytes(UART_NUM_1, msg, strlen(msg));
-        } else if (state == kDeviceStateSpeaking) {
-            const char* msg = "STATE:SPEAKING\n";
-            uart_write_bytes(UART_NUM_1, msg, strlen(msg));
-        } else if (state == kDeviceStateIdle) {
-            const char* msg = "STATE:IDLE\n";
-            uart_write_bytes(UART_NUM_1, msg, strlen(msg));
-        }
-    }
-};
-
 class CompactWifiBoardLCD : public WifiBoard {
 private:
     Button boot_button_;
@@ -174,7 +150,7 @@ private:
 
         auto& mcp_server = McpServer::GetInstance();
         mcp_server.AddTool("self.robot.action",
-            "Gerakkan badan atau kepala robot mengikut reaksi emosi atau arahan (contoh: lambai, angguk, gembira, tenang, fikir, menari)",
+            "Gerakkan badan atau kepala robot mengikut reaksi emosi atau arahan (contoh: lambai, angguk, gembira, tenang, fikir, menari, diam)",
             PropertyList({
                 Property("aksi", kPropertyTypeString)
             }),
@@ -200,7 +176,7 @@ public:
     }
 
     virtual Led* GetLed() override {
-        static UartStateLed led(BUILTIN_LED_GPIO);
+        static SingleLed led(BUILTIN_LED_GPIO);
         return &led;
     }
 
