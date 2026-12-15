@@ -124,11 +124,12 @@ private:
         };
         uart_driver_install(UART_NUM_1, 1024, 0, 0, NULL, 0);
         uart_param_config(UART_NUM_1, &uart_config);
-        uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_18, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+        // Pin 17 = TX (keluar ke ESP32 Utama), Pin 21 = RX (masuk dari Pin 19 ESP32 Utama)
+        uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_21, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
-        // Mulakan tugasan pembaca Pin 18 (RX)
         xTaskCreate(UartRxTask, "uart_rx_task", 4096, NULL, 5, NULL);
     }
+
 
     void InitializeSpi() {
         spi_bus_config_t buscfg = {};
