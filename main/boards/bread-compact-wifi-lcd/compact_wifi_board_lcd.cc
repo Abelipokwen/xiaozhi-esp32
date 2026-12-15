@@ -16,7 +16,9 @@
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <driver/spi_common.h>
-#include "driver/uart.h"
+#include <driver/uart.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <cstring>
 
 #if defined(LCD_TYPE_ILI9341_SERIAL)
@@ -66,6 +68,26 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
+    // Tugasan mendengar data masuk dari Pin 18 (RX)
+    static void UartRxTask(void* arg) {
+        uint8_t data[128];
+        while (true) {
+            int len = uart_read_bytes(UART_NUM_1, data, sizeof(data) - 1, pdMS_TO_TICKS(100));
+            if (len > 0) {
+                data[len] = '\0';
+                std::string mesej((char*)data);
+                
+                // Jika menerima "ORANG_DATANG" dari ESP32 Utama
+                if (mesej.find("ORANG_DATANG") != std::string::npos) {
+                    auto& app = Application::GetInstance();
+                    if (app.GetDeviceState() == kDeviceStateIdle) {
+                        app.WakeWordInvoke("Kamera mengesan ada seseorang baru datang di hadapan anda. Sapa dia dengan mesra!");
+                    }
+                }
+            }
+        }
+    }
+
     void InitializeUart() {
         uart_config_t uart_config = {
             .baud_rate = 9600,
@@ -78,6 +100,9 @@ private:
         uart_driver_install(UART_NUM_1, 1024, 0, 0, NULL, 0);
         uart_param_config(UART_NUM_1, &uart_config);
         uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_18, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+
+        // Mulakan tugasan pembaca Pin 18 (RX)
+        xTaskCreate(UartRxTask, "uart_rx_task", 4096, NULL, 5, NULL);
     }
 
     void InitializeSpi() {
@@ -149,21 +174,17 @@ private:
         static LampController lamp(LAMP_GPIO);
 
         auto& mcp_server = McpServer::GetInstance();
-        
         mcp_server.AddTool("self.robot.action",
-        "Gerakkan robot dengan aksi (cth: angkat_tangan, angguk) dan tahap ketinggian/kekuatan dari 10 (rendah) hingga 100 (tinggi)",
-        PropertyList({
-            Property("aksi", kPropertyTypeString),
-            Property("tahap", kPropertyTypeInteger, 50) // Nilai lalai 50 (sederhana)
-        }),
-        [](const PropertyList& properties) -> ReturnValue {
-            std::string aksi = properties["aksi"].value<std::string>();
-            int tahap = properties["tahap"].value<int>();
-            std::string mesej = "EMO:" + aksi + ":" + std::to_string(tahap) + "\n";
-            uart_write_bytes(UART_NUM_1, mesej.c_str(), mesej.length());
-            return true;
-        });
-
+            "Gerakkan badan atau kepala robot mengikut reaksi emosi atau arahan (contoh: lambai, angguk, gembira, tenang, fikir, menari, diam)",
+            PropertyList({
+                Property("aksi", kPropertyTypeString)
+            }),
+            [](const PropertyList& properties) -> ReturnValue {
+                std::string aksi = properties["aksi"].value<std::string>();
+                std::string mesej = "EMO:" + aksi + "\n";
+                uart_write_bytes(UART_NUM_1, mesej.c_str(), mesej.length());
+                return true;
+            });
     }
 
 public:
