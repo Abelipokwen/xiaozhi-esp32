@@ -68,30 +68,34 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
-    // Tugasan mendengar apa sahaja arahan bermula dengan "AI:" dari Pin 18 (RX)
       static void UartRxTask(void* arg) {
-        uint8_t data[256];
+        std::string penimbal = "";
+        uint8_t bait;
         while (true) {
-            int len = uart_read_bytes(UART_NUM_1, data, sizeof(data) - 1, pdMS_TO_TICKS(100));
+            // Baca 1 bait demi 1 bait sehingga jumpa '\n' supaya ayat tidak terpotong
+            int len = uart_read_bytes(UART_NUM_1, &bait, 1, pdMS_TO_TICKS(100));
             if (len > 0) {
-                data[len] = '\0';
-                ESP_LOGI(TAG, "UART RX Terima: %s", (char*)data); // Papar dalam log XiaoZhi
-                std::string mesej((char*)data);
-                
-                size_t pos = mesej.find("AI:");
-                if (pos != std::string::npos) {
-                    std::string arahan = mesej.substr(pos + 3);
-                    while (!arahan.empty() && (arahan.back() == '\n' || arahan.back() == '\r')) {
-                        arahan.pop_back();
+                if (bait == '\n') {
+                    size_t pos = penimbal.find("AI:");
+                    if (pos != std::string::npos) {
+                        std::string arahan = penimbal.substr(pos + 3);
+                        while (!arahan.empty() && (arahan.back() == '\r' || arahan.back() == ' ')) {
+                            arahan.pop_back();
+                        }
+                        if (!arahan.empty()) {
+                            ESP_LOGI(TAG, "Memicu AI dengan arahan: %s", arahan.c_str());
+                            Application::GetInstance().WakeWordInvoke(arahan);
+                        }
                     }
-
-                    if (!arahan.empty()) {
-                        Application::GetInstance().WakeWordInvoke(arahan);
-                    }
+                    penimbal.clear(); // Kosongkan penimbal untuk mesej seterusnya
+                } else {
+                    penimbal += (char)bait;
+                    if (penimbal.length() > 250) penimbal.clear(); // Elak memori penuh
                 }
             }
         }
     }
+
 
 
 
