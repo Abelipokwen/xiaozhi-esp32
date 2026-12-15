@@ -69,31 +69,30 @@ private:
     LcdDisplay* display_;
 
     // Tugasan mendengar apa sahaja arahan bermula dengan "AI:" dari Pin 18 (RX)
-    static void UartRxTask(void* arg) {
+      static void UartRxTask(void* arg) {
         uint8_t data[256];
         while (true) {
             int len = uart_read_bytes(UART_NUM_1, data, sizeof(data) - 1, pdMS_TO_TICKS(100));
             if (len > 0) {
                 data[len] = '\0';
+                ESP_LOGI(TAG, "UART RX Terima: %s", (char*)data); // Papar dalam log XiaoZhi
                 std::string mesej((char*)data);
                 
-                // Cari awalan "AI:" (contoh: "AI:Ada ramai orang datang")
                 size_t pos = mesej.find("AI:");
                 if (pos != std::string::npos) {
-                    std::string arahan = mesej.substr(pos + 3); // Ambil teks selepas "AI:"
-                    // Buang simbol baris baharu (\n atau \r) di hujung
+                    std::string arahan = mesej.substr(pos + 3);
                     while (!arahan.empty() && (arahan.back() == '\n' || arahan.back() == '\r')) {
                         arahan.pop_back();
                     }
 
-                    auto& app = Application::GetInstance();
-                    if (!arahan.empty() && app.GetDeviceState() == kDeviceStateIdle) {
-                        app.WakeWordInvoke(arahan);
+                    if (!arahan.empty()) {
+                        Application::GetInstance().WakeWordInvoke(arahan);
                     }
                 }
             }
         }
     }
+
 
 
     void InitializeUart() {
