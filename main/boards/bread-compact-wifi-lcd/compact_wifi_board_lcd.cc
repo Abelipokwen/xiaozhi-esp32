@@ -68,13 +68,17 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
-    static void UartRxTask(void* arg) {
+      static void UartRxTask(void* arg) {
         std::string penimbal = "";
         uint8_t bait;
         while (true) {
             int len = uart_read_bytes(UART_NUM_1, &bait, 1, pdMS_TO_TICKS(100));
             if (len > 0) {
                 if (bait == '\n') {
+                    // 1. PANTUL BALIK PENGESAHAN KE ESP32 UTAMA (Akan keluar "Aksi: terima" di Serial Monitor!)
+                    const char* sah = "EMO:terima\n";
+                    uart_write_bytes(UART_NUM_1, sah, strlen(sah));
+
                     size_t pos = penimbal.find("AI:");
                     if (pos != std::string::npos) {
                         std::string arahan = penimbal.substr(pos + 3);
@@ -82,11 +86,13 @@ private:
                             arahan.pop_back();
                         }
                         if (!arahan.empty()) {
-                            ESP_LOGI(TAG, "UART RX Terima Arahan: %s", arahan.c_str());
-                            // Jadualkan ke benang utama (Main Thread) XiaoZhi supaya tidak sangkut
                             Application::GetInstance().Schedule([arahan]() {
                                 auto& app = Application::GetInstance();
+                                // Jika sedang Standby, bangunkan sesi perbualan
                                 if (app.GetDeviceState() == kDeviceStateIdle) {
+                                    app.WakeWordInvoke(arahan);
+                                } else {
+                                    // Jika sudah bangun, hantar teks terus
                                     app.WakeWordInvoke(arahan);
                                 }
                             });
@@ -100,6 +106,8 @@ private:
             }
         }
     }
+
+
 
 
 
