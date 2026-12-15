@@ -68,11 +68,10 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
-      static void UartRxTask(void* arg) {
+    static void UartRxTask(void* arg) {
         std::string penimbal = "";
         uint8_t bait;
         while (true) {
-            // Baca 1 bait demi 1 bait sehingga jumpa '\n' supaya ayat tidak terpotong
             int len = uart_read_bytes(UART_NUM_1, &bait, 1, pdMS_TO_TICKS(100));
             if (len > 0) {
                 if (bait == '\n') {
@@ -83,18 +82,25 @@ private:
                             arahan.pop_back();
                         }
                         if (!arahan.empty()) {
-                            ESP_LOGI(TAG, "Memicu AI dengan arahan: %s", arahan.c_str());
-                            Application::GetInstance().WakeWordInvoke(arahan);
+                            ESP_LOGI(TAG, "UART RX Terima Arahan: %s", arahan.c_str());
+                            // Jadualkan ke benang utama (Main Thread) XiaoZhi supaya tidak sangkut
+                            Application::GetInstance().Schedule([arahan]() {
+                                auto& app = Application::GetInstance();
+                                if (app.GetDeviceState() == kDeviceStateIdle) {
+                                    app.WakeWordInvoke(arahan);
+                                }
+                            });
                         }
                     }
-                    penimbal.clear(); // Kosongkan penimbal untuk mesej seterusnya
+                    penimbal.clear();
                 } else {
                     penimbal += (char)bait;
-                    if (penimbal.length() > 250) penimbal.clear(); // Elak memori penuh
+                    if (penimbal.length() > 250) penimbal.clear();
                 }
             }
         }
     }
+
 
 
 
