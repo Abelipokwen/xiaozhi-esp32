@@ -68,25 +68,33 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
-    // Tugasan mendengar data masuk dari Pin 18 (RX)
+    // Tugasan mendengar apa sahaja arahan bermula dengan "AI:" dari Pin 18 (RX)
     static void UartRxTask(void* arg) {
-        uint8_t data[128];
+        uint8_t data[256];
         while (true) {
             int len = uart_read_bytes(UART_NUM_1, data, sizeof(data) - 1, pdMS_TO_TICKS(100));
             if (len > 0) {
                 data[len] = '\0';
                 std::string mesej((char*)data);
                 
-                // Jika menerima "ORANG_DATANG" dari ESP32 Utama
-                if (mesej.find("ORANG_DATANG") != std::string::npos) {
+                // Cari awalan "AI:" (contoh: "AI:Ada ramai orang datang")
+                size_t pos = mesej.find("AI:");
+                if (pos != std::string::npos) {
+                    std::string arahan = mesej.substr(pos + 3); // Ambil teks selepas "AI:"
+                    // Buang simbol baris baharu (\n atau \r) di hujung
+                    while (!arahan.empty() && (arahan.back() == '\n' || arahan.back() == '\r')) {
+                        arahan.pop_back();
+                    }
+
                     auto& app = Application::GetInstance();
-                    if (app.GetDeviceState() == kDeviceStateIdle) {
-                        app.WakeWordInvoke("Kamera mengesan ada seseorang baru datang di hadapan anda. Sapa dia dengan mesra!");
+                    if (!arahan.empty() && app.GetDeviceState() == kDeviceStateIdle) {
+                        app.WakeWordInvoke(arahan);
                     }
                 }
             }
         }
     }
+
 
     void InitializeUart() {
         uart_config_t uart_config = {
