@@ -71,25 +71,39 @@ private:
         static void UartRxTask(void* arg) {
         std::string penimbal = "";
         uint8_t bait;
+        DeviceState statusTerakhir = kDeviceStateUnknown;
+
         while (true) {
-            int len = uart_read_bytes(UART_NUM_1, &bait, 1, pdMS_TO_TICKS(100));
+            auto& app = Application::GetInstance();
+            DeviceState statusSemasa = app.GetDeviceState();
+
+            // 1. Jika status AI berubah (cth: Standby <-> Listening <-> Speaking), hantar ke ESP32 Utama!
+            if (statusSemasa != statusTerakhir) {
+                statusTerakhir = statusSemasa;
+                const char* teksStatus = nullptr;
+
+                if (statusSemasa == kDeviceStateIdle) {
+                    teksStatus = "STATE:IDLE\n";
+                } else if (statusSemasa == kDeviceStateListening) {
+                    teksStatus = "STATE:LISTENING\n";
+                } else if (statusSemasa == kDeviceStateSpeaking) {
+                    teksStatus = "STATE:SPEAKING\n";
+                }
+
+                if (teksStatus != nullptr) {
+                    uart_write_bytes(UART_NUM_1, teksStatus, strlen(teksStatus));
+                }
+            }
+
+            // 2. Baca arahan masuk daripada ESP32 Utama (Pin 21 RX)
+            int len = uart_read_bytes(UART_NUM_1, &bait, 1, pdMS_TO_TICKS(50));
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                        const char* sah = "EMO:terima\n";
-                        uart_write_bytes(UART_NUM_1, sah, strlen(sah));
-
                         size_t pos = penimbal.find("AI:");
                         if (pos != std::string::npos) {
                             std::string arahan = penimbal.substr(pos + 3);
                             if (!arahan.empty()) {
-                                auto& app = Application::GetInstance();
-                                // Jika sedang mendengar (Listening), tutup dahulu
-                                if (app.GetDeviceState() != kDeviceStateIdle) {
-                                    app.WakeWordInvoke(""); 
-                                    vTaskDelay(pdMS_TO_TICKS(500)); // Tunggu 0.5 saat jadi Idle
-                                }
-                                // Sekarang hantar ayat arahan supaya AI terus bersuara!
                                 app.WakeWordInvoke(arahan);
                             }
                         }
@@ -102,6 +116,7 @@ private:
             }
         }
     }
+
 
 
 
