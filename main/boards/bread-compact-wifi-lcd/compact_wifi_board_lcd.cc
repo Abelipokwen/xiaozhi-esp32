@@ -68,37 +68,33 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
-      static void UartRxTask(void* arg) {
+        static void UartRxTask(void* arg) {
         std::string penimbal = "";
         uint8_t bait;
         while (true) {
             int len = uart_read_bytes(UART_NUM_1, &bait, 1, pdMS_TO_TICKS(100));
             if (len > 0) {
-                if (bait == '\n') {
-                    // 1. PANTUL BALIK PENGESAHAN KE ESP32 UTAMA (Akan keluar "Aksi: terima" di Serial Monitor!)
-                    const char* sah = "EMO:terima\n";
-                    uart_write_bytes(UART_NUM_1, sah, strlen(sah));
+                if (bait == '\n' || bait == '\r') {
+                    if (!penimbal.empty()) {
+                        const char* sah = "EMO:terima\n";
+                        uart_write_bytes(UART_NUM_1, sah, strlen(sah));
 
-                    size_t pos = penimbal.find("AI:");
-                    if (pos != std::string::npos) {
-                        std::string arahan = penimbal.substr(pos + 3);
-                        while (!arahan.empty() && (arahan.back() == '\r' || arahan.back() == ' ')) {
-                            arahan.pop_back();
-                        }
-                        if (!arahan.empty()) {
-                            Application::GetInstance().Schedule([arahan]() {
+                        size_t pos = penimbal.find("AI:");
+                        if (pos != std::string::npos) {
+                            std::string arahan = penimbal.substr(pos + 3);
+                            if (!arahan.empty()) {
                                 auto& app = Application::GetInstance();
-                                // Jika sedang Standby, bangunkan sesi perbualan
-                                if (app.GetDeviceState() == kDeviceStateIdle) {
-                                    app.WakeWordInvoke(arahan);
-                                } else {
-                                    // Jika sudah bangun, hantar teks terus
-                                    app.WakeWordInvoke(arahan);
+                                // Jika sedang mendengar (Listening), tutup dahulu
+                                if (app.GetDeviceState() != kDeviceStateIdle) {
+                                    app.WakeWordInvoke(""); 
+                                    vTaskDelay(pdMS_TO_TICKS(500)); // Tunggu 0.5 saat jadi Idle
                                 }
-                            });
+                                // Sekarang hantar ayat arahan supaya AI terus bersuara!
+                                app.WakeWordInvoke(arahan);
+                            }
                         }
+                        penimbal.clear();
                     }
-                    penimbal.clear();
                 } else {
                     penimbal += (char)bait;
                     if (penimbal.length() > 250) penimbal.clear();
