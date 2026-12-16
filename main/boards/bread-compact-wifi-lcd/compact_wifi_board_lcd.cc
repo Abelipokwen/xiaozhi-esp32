@@ -196,17 +196,20 @@ private:
         static LampController lamp(LAMP_GPIO);
 
         auto& mcp_server = McpServer::GetInstance();
-        mcp_server.AddTool("self.robot.action",
-            "Gerakkan badan atau kepala robot mengikut reaksi emosi atau arahan (contoh: lambai, angguk, gembira, tenang, fikir, menari, diam)",
+            mcp_server.AddTool("self.robot.action",
+            "Gerakkan robot dengan aksi (cth: lambai, angguk, gembira, angkat_tangan) dan tahap kekuatan/ketinggian dari 10 hingga 100",
             PropertyList({
-                Property("aksi", kPropertyTypeString)
+                Property("aksi", kPropertyTypeString),
+                Property("tahap", kPropertyTypeInteger, 50) // Nilai lalai 50 jika AI tidak nyatakan
             }),
             [](const PropertyList& properties) -> ReturnValue {
                 std::string aksi = properties["aksi"].value<std::string>();
-                std::string mesej = "EMO:" + aksi + "\n";
+                int tahap = properties["tahap"].value<int>();
+                std::string mesej = "EMO:" + aksi + ":" + std::to_string(tahap) + "\n";
                 uart_write_bytes(UART_NUM_1, mesej.c_str(), mesej.length());
                 return true;
             });
+
     }
 
 public:
