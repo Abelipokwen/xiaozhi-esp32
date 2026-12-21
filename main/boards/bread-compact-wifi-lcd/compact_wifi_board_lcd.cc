@@ -100,13 +100,19 @@ private:
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                        size_t pos = penimbal.find("AI:");
+                       size_t pos = penimbal.find("AI:");
                         if (pos != std::string::npos) {
                             std::string arahan = penimbal.substr(pos + 3);
-                            if (!arahan.empty()) {
+                            if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
+                                // Jika sedang IDLE (Standby), buka saluran dahulu & tunggu 700ms
+                                if (app.GetDeviceState() == kDeviceStateIdle) {
+                                    app.ToggleChatState();
+                                    vTaskDelay(pdMS_TO_TICKS(700));
+                                }
                                 app.WakeWordInvoke(arahan);
                             }
                         }
+
                         penimbal.clear();
                     }
                 } else {
