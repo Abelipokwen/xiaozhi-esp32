@@ -76,6 +76,27 @@ private:
         while (true) {
             auto& app = Application::GetInstance();
             DeviceState statusSemasa = app.GetDeviceState();
+            
+            // Letakkan di dalam gelung while (1) pada UartRxTask (compact_wifi_board_lcd.cc):
+            static TickType_t masa_akhir_jam = 0;
+            if ((xTaskGetTickCount() - masa_akhir_jam) > pdMS_TO_TICKS(30000)) {
+                masa_akhir_jam = xTaskGetTickCount();
+                time_t sekarang;
+                struct tm info_masa;
+                time(&sekarang);
+                // Laraskan zon waktu Malaysia (UTC+8) jika belum diset
+                setenv("TZ", "MYT-8", 1);
+                tzset();
+                localtime_r(&sekarang, &info_masa);
+            
+                // Hanya hantar jika tahun sudah sah (> 2024, bermakna SNTP sudah berjaya)
+                if (info_masa.tm_year + 1900 >= 2025) {
+                    char buf_jam[16];
+                    snprintf(buf_jam, sizeof(buf_jam), "TIME:%02d:%02d\n", info_masa.tm_hour, info_masa.tm_min);
+                    uart_write_bytes(UART_NUM_1, buf_jam, strlen(buf_jam));
+                }
+            }
+
 
             // 1. Jika status AI berubah (cth: Standby <-> Listening <-> Speaking), hantar ke ESP32 Utama!
             if (statusSemasa != statusTerakhir) {
