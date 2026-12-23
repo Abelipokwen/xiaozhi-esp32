@@ -117,14 +117,15 @@ private:
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                       size_t pos = penimbal.find("AI:");
+                      size_t pos = penimbal.find("AI:");
                         if (pos != std::string::npos) {
                             std::string arahan = penimbal.substr(pos + 3);
-                            // Panggil WakeWordInvoke HANYA apabila IDLE (Standby) dan ayat pendek!
-                            if (!arahan.empty() && app.GetDeviceState() == kDeviceStateIdle) {
+                            // Tolak HANYA apabila sedang SPEAKING (IDLE & LISTENING dibenarkan)
+                            if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
                                 app.WakeWordInvoke(arahan);
                             }
                         }
+
 
 
                         penimbal.clear();
