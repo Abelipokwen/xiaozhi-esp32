@@ -123,6 +123,11 @@ private:
                                 app.WakeWordInvoke(arahan);
                             }
                         }
+                        else if (penimbal.find("DENGAR") != std::string::npos) {
+                            if (app.GetDeviceState() == kDeviceStateIdle) {
+                                app.WakeWordInvoke(""); // Buka saluran audio pelayan terus ke mod LISTENING!
+                            }
+                        }
                         penimbal.clear();
                     }
                 } else {
@@ -253,25 +258,24 @@ public:
     }
 
     virtual AudioCodec* GetAudioCodec() override {
-#ifdef AUDIO_I2S_METHOD_SIMPLEX
-        static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
-            AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
-#else
-
-        static NoAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
-AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS, AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
-#endif
-return &audio_codec;
-}
-virtual Display* GetDisplay() override {
-return display_;
-}
-virtual Backlight* GetBacklight() override {
-if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
-static PwmBacklight backlight(DISPLAY_BACKLIGHT_PIN, DISPLAY_BACKLIGHT_OUTPUT_INVERT);
-return &backlight;
-}
-return nullptr;
-}
-};
-DECLARE_BOARD(CompactWifiBoardLCD);
+    #ifdef AUDIO_I2S_METHOD_SIMPLEX
+    static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+    AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
+    #else
+    static NoAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+    AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS, AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
+    #endif
+    return &audio_codec;
+    }
+    virtual Display* GetDisplay() override {
+    return display_;
+    }
+    virtual Backlight* GetBacklight() override {
+    if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
+    static PwmBacklight backlight(DISPLAY_BACKLIGHT_PIN, DISPLAY_BACKLIGHT_OUTPUT_INVERT);
+    return &backlight;
+    }
+    return nullptr;
+    }
+    };
+    DECLARE_BOARD(CompactWifiBoardLCD);
