@@ -117,19 +117,24 @@ private:
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                                             size_t pos = penimbal.find("AI:");
+                       size_t pos = penimbal.find("AI:");
                         if (pos != std::string::npos) {
                             std::string arahan = penimbal.substr(pos + 3);
                             if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
-                                app.WakeWordInvoke(arahan);
+                                app.Schedule([&app, arahan]() {
+                                    app.WakeWordInvoke(arahan);
+                                });
                             }
                         }
-                        // TAMBAHAN: Aktifkan mod mendengar (LISTENING) terus tanpa "Hai ESP"
+                        // BETUL: Jadualkan ToggleChatState ke main loop supaya mikrofon benar-benar aktif!
                         else if (penimbal.find("DENGAR") != std::string::npos) {
                             if (app.GetDeviceState() == kDeviceStateIdle) {
-                                app.ToggleChatState(); // Tukar IDLE -> LISTENING serta-merta!
+                                app.Schedule([&app]() {
+                                    app.ToggleChatState();
+                                });
                             }
                         }
+
 
 
 
