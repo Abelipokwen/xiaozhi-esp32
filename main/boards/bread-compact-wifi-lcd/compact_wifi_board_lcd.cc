@@ -1,133 +1,277 @@
-from libs.PipeLine import PipeLine
-from libs.AIBase import AIBase
-from libs.AI2D import Ai2d
-from ybUtils.YbUart import YbUart
-from media.media import *
-import nncase_runtime as nn
-import ulab.numpy as np
-import time, gc, sys, aidemo
+#include "wifi_board.h"
+#include "codecs/no_audio_codec.h"
+#include "display/lcd_display.h"
+#include "system_reset.h"
+#include "application.h"
+#include "button.h"
+#include "config.h"
+#include "mcp_server.h"
+#include "lamp_controller.h"
+#include "led/single_led.h"
+#include <esp_lcd_ili9341.h>
 
-uart = YbUart(baudrate=115200)
+#include <esp_log.h>
+#include <driver/i2c_master.h>
+#include <esp_lcd_panel_vendor.h>
+#include <esp_lcd_panel_io.h>
+#include <esp_lcd_panel_ops.h>
+#include <driver/spi_common.h>
+#include <driver/uart.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#include <cstring>
 
-class FaceDetectionApp(AIBase):
-    def __init__(self, kmodel_path, model_input_size, anchors, confidence_threshold=0.65, nms_threshold=0.2, rgb888p_size=[640, 480], display_size=[640, 480], debug_mode=0):
-        super().__init__(kmodel_path, model_input_size, rgb888p_size, debug_mode)
-        self.model_input_size = model_input_size
-        self.confidence_threshold = confidence_threshold
-        self.nms_threshold = nms_threshold
-        self.anchors = anchors
-        self.rgb888p_size = [ALIGN_UP(rgb888p_size[0], 16), rgb888p_size[1]]
-        self.ai2d = Ai2d(debug_mode)
-        self.ai2d.set_ai2d_dtype(nn.ai2d_format.NCHW_FMT, nn.ai2d_format.NCHW_FMT, np.uint8, np.uint8)
+#if defined(LCD_TYPE_ILI9341_SERIAL)
+#include "esp_lcd_ili9341.h"
+#endif
 
-    def config_preprocess(self, input_image_size=None):
-        ai2d_input_size = input_image_size if input_image_size else self.rgb888p_size
-        dst_w, dst_h = self.model_input_size[0], self.model_input_size[1]
-        ratio = min(dst_w / self.rgb888p_size[0], dst_h / self.rgb888p_size[1])
-        new_w, new_h = int(ratio * self.rgb888p_size[0]), int(ratio * self.rgb888p_size[1])
-        dw, dh = (dst_w - new_w) / 2, (dst_h - new_h) / 2
-        self.ai2d.pad([0, 0, 0, 0, 0, int(round(dh * 2 + 0.1)), 0, int(round(dw * 2 - 0.1))], 0, [104, 117, 123])
-        self.ai2d.resize(nn.interp_method.tf_bilinear, nn.interp_mode.half_pixel)
-        self.ai2d.build([1, 3, ai2d_input_size[1], ai2d_input_size[0]], [1, 3, self.model_input_size[1], self.model_input_size[0]])
+#if defined(LCD_TYPE_GC9A01_SERIAL)
+#include "esp_lcd_gc9a01.h"
+static const gc9a01_lcd_init_cmd_t gc9107_lcd_init_cmds[] = {
+    {0xfe, (uint8_t[]){0x00}, 0, 0},
+    {0xef, (uint8_t[]){0x00}, 0, 0},
+    {0xb0, (uint8_t[]){0xc0}, 1, 0},
+    {0xb1, (uint8_t[]){0x80}, 1, 0},
+    {0xb2, (uint8_t[]){0x27}, 1, 0},
+    {0xb3, (uint8_t[]){0x13}, 1, 0},
+    {0xb6, (uint8_t[]){0x19}, 1, 0},
+    {0xb7, (uint8_t[]){0x05}, 1, 0},
+    {0xac, (uint8_t[]){0xc8}, 1, 0},
+    {0xab, (uint8_t[]){0x0f}, 1, 0},
+    {0x3a, (uint8_t[]){0x05}, 1, 0},
+    {0xb4, (uint8_t[]){0x04}, 1, 0},
+    {0xa8, (uint8_t[]){0x08}, 1, 0},
+    {0xb8, (uint8_t[]){0x08}, 1, 0},
+    {0xea, (uint8_t[]){0x02}, 1, 0},
+    {0xe8, (uint8_t[]){0x2A}, 1, 0},
+    {0xe9, (uint8_t[]){0x47}, 1, 0},
+    {0xe7, (uint8_t[]){0x5f}, 1, 0},
+    {0xc6, (uint8_t[]){0x21}, 1, 0},
+    {0xc7, (uint8_t[]){0x15}, 1, 0},
+    {0xf0,
+    (uint8_t[]){0x1D, 0x38, 0x09, 0x4D, 0x92, 0x2F, 0x35, 0x52, 0x1E, 0x0C,
+                0x04, 0x12, 0x14, 0x1f},
+    14, 0},
+    {0xf1,
+    (uint8_t[]){0x16, 0x40, 0x1C, 0x54, 0xA9, 0x2D, 0x2E, 0x56, 0x10, 0x0D,
+                0x0C, 0x1A, 0x14, 0x1E},
+    14, 0},
+    {0xf4, (uint8_t[]){0x00, 0x00, 0xFF}, 3, 0},
+    {0xba, (uint8_t[]){0xFF, 0xFF}, 2, 0},
+};
+#endif
+ 
+#define TAG "CompactWifiBoardLCD"
 
-    def postprocess(self, results):
-        post_ret = aidemo.face_det_post_process(self.confidence_threshold, self.nms_threshold, self.model_input_size[1], self.anchors, self.rgb888p_size, results)
-        return post_ret[0] if len(post_ret) > 0 else post_ret
+class CompactWifiBoardLCD : public WifiBoard {
+private:
+    Button boot_button_;
+    LcdDisplay* display_;
 
-if __name__ == "__main__":
-    anchors = np.fromfile("/sdcard/utils/prior_data_320.bin", dtype=np.float).reshape((4200, 4))
-    pl = PipeLine(rgb888p_size=[640, 480], display_size=[640, 480], display_mode="virt")
-    pl.create()
+    static void UartRxTask(void* arg) {
+        std::string penimbal = "";
+        uint8_t bait;
+        DeviceState statusTerakhir = kDeviceStateUnknown;
 
-    face_det = FaceDetectionApp("/sdcard/kmodel/face_detection_320.kmodel", [320, 320], anchors)
-    face_det.config_preprocess()
+        while (true) {
+            auto& app = Application::GetInstance();
+            DeviceState statusSemasa = app.GetDeviceState();
+            
+            static TickType_t masa_akhir_jam = 0;
+            if ((xTaskGetTickCount() - masa_akhir_jam) > pdMS_TO_TICKS(15000)) {
+                masa_akhir_jam = xTaskGetTickCount();
+                time_t sekarang;
+                struct tm info_masa;
+                time(&sekarang);
+                localtime_r(&sekarang, &info_masa);
+            
+                if (info_masa.tm_year + 1900 >= 2025) {
+                    char buf_jam[16];
+                    snprintf(buf_jam, sizeof(buf_jam), "TIME:%02d:%02d\n", info_masa.tm_hour, info_masa.tm_min);
+                    uart_write_bytes(UART_NUM_1, buf_jam, strlen(buf_jam));
+                }
+            }
 
-    t_face = t_dekat = t_berdiri = t_lintas = t_ramai = t_arahan = 0
-    zon_sebelum = "TENGAH"
-    sah = 0
+            // 1. Jika status AI berubah, hantar ke ESP32 Utama
+            if (statusSemasa != statusTerakhir) {
+                statusTerakhir = statusSemasa;
+                const char* teksStatus = nullptr;
 
-    try:
-        while True:
-            img = pl.get_frame()
-            pl.osd_img.clear()
-            now = time.ticks_ms()
+                if (statusSemasa == kDeviceStateIdle) {
+                    teksStatus = "STATE:IDLE\n";
+                } else if (statusSemasa == kDeviceStateListening) {
+                    teksStatus = "STATE:LISTENING\n";
+                } else if (statusSemasa == kDeviceStateSpeaking) {
+                    teksStatus = "STATE:SPEAKING\n";
+                }
 
-            # Garisan zon kiri (240) & kanan (400) untuk elak gangguan melintas palsu
-            pl.osd_img.draw_line(240, 0, 240, 480, color=(255, 255, 255, 0), thickness=1)
-            pl.osd_img.draw_line(400, 0, 400, 480, color=(255, 255, 255, 0), thickness=1)
+                if (teksStatus != nullptr) {
+                    uart_write_bytes(UART_NUM_1, teksStatus, strlen(teksStatus));
+                }
+            }
 
-            res = face_det.run(img)
+            // 2. Baca arahan masuk daripada ESP32 Utama (Pin 21 RX)
+            int len = uart_read_bytes(UART_NUM_1, &bait, 1, pdMS_TO_TICKS(50));
+            if (len > 0) {
+                if (bait == '\n' || bait == '\r') {
+                    if (!penimbal.empty()) {
+                        size_t pos = penimbal.find("AI:");
+                        if (pos != std::string::npos) {
+                            std::string arahan = penimbal.substr(pos + 3);
+                            // Tolak HANYA apabila sedang SPEAKING (IDLE & LISTENING dibenarkan)
+                            if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
+                                app.WakeWordInvoke(arahan);
+                            }
+                        }
+                        penimbal.clear();
+                    }
+                } else {
+                    penimbal += (char)bait;
+                    if (penimbal.length() > 250) penimbal.clear();
+                }
+            }
+        }
+    }
 
-            if len(res) > 0:
-                sah += 1
-                jumlah = len(res)
+    void InitializeUart() {
+        uart_config_t uart_config = {
+            .baud_rate = 9600,
+            .data_bits = UART_DATA_8_BITS,
+            .parity    = UART_PARITY_DISABLE,
+            .stop_bits = UART_STOP_BITS_1,
+            .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+            .source_clk = UART_SCLK_DEFAULT,
+        };
+        uart_driver_install(UART_NUM_1, 1024, 0, 0, NULL, 0);
+        uart_param_config(UART_NUM_1, &uart_config);
+        // Pin 17 = TX (keluar ke ESP32 Utama), Pin 21 = RX (masuk dari Pin 19 ESP32 Utama)
+        uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_21, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
-                for d in res:
-                    bx1, by1, bx2, by2 = int(d[0]), int(d[1]), int(d[2]), int(d[3])
-                    pl.osd_img.draw_rectangle(bx1, by1, bx2 - bx1, by2 - by1, color=(255, 255, 255, 0), thickness=2)
+        xTaskCreate(UartRxTask, "uart_rx_task", 4096, NULL, 5, NULL);
+    }
 
-                wj = max(res, key=lambda d: (d[2] - d[0]) * (d[3] - d[1]))
-                x1, y1, x2, y2 = int(wj[0]), int(wj[1]), int(wj[2]), int(wj[3])
-                w, h = x2 - x1, y2 - y1
-                cx, cy = x1 + (w // 2), y1 + (h // 2)
+    void InitializeSpi() {
+        spi_bus_config_t buscfg = {};
+        buscfg.mosi_io_num = DISPLAY_MOSI_PIN;
+        buscfg.miso_io_num = GPIO_NUM_NC;
+        buscfg.sclk_io_num = DISPLAY_CLK_PIN;
+        buscfg.quadwp_io_num = GPIO_NUM_NC;
+        buscfg.quadhd_io_num = GPIO_NUM_NC;
+        buscfg.max_transfer_sz = DISPLAY_WIDTH * DISPLAY_HEIGHT * sizeof(uint16_t);
+        ESP_ERROR_CHECK(spi_bus_initialize(SPI3_HOST, &buscfg, SPI_DMA_CH_AUTO));
+    }
 
-                pl.osd_img.draw_rectangle(x1, y1, w, h, color=(255, 0, 255, 0), thickness=4)
-                pl.osd_img.draw_circle(cx, cy, 5, color=(255, 255, 0, 0), thickness=2, fill=True)
+    void InitializeLcdDisplay() {
+        esp_lcd_panel_io_handle_t panel_io = nullptr;
+        esp_lcd_panel_handle_t panel = nullptr;
+        ESP_LOGD(TAG, "Install panel IO");
+        esp_lcd_panel_io_spi_config_t io_config = {};
+        io_config.cs_gpio_num = DISPLAY_CS_PIN;
+        io_config.dc_gpio_num = DISPLAY_DC_PIN;
+        io_config.spi_mode = DISPLAY_SPI_MODE;
+        io_config.pclk_hz = 40 * 1000 * 1000;
+        io_config.trans_queue_depth = 10;
+        io_config.lcd_cmd_bits = 8;
+        io_config.lcd_param_bits = 8;
+        ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi(SPI3_HOST, &io_config, &panel_io));
 
-                zon_semasa = zon_sebelum
-                if cx < 240:
-                    zon_semasa = "KIRI"
-                elif cx > 400:
-                    zon_semasa = "KANAN"
+        ESP_LOGD(TAG, "Install LCD driver");
+        esp_lcd_panel_dev_config_t panel_config = {};
+        panel_config.reset_gpio_num = DISPLAY_RST_PIN;
+        panel_config.rgb_ele_order = DISPLAY_RGB_ORDER;
+        panel_config.bits_per_pixel = 16;
+#if defined(LCD_TYPE_ILI9341_SERIAL)
+        ESP_ERROR_CHECK(esp_lcd_new_panel_ili9341(panel_io, &panel_config, &panel));
+#elif defined(LCD_TYPE_GC9A01_SERIAL)
+        ESP_ERROR_CHECK(esp_lcd_new_panel_gc9a01(panel_io, &panel_config, &panel));
+        gc9a01_vendor_config_t gc9107_vendor_config = {
+            .init_cmds = gc9107_lcd_init_cmds,
+            .init_cmds_size = sizeof(gc9107_lcd_init_cmds) / sizeof(gc9a01_lcd_init_cmd_t),
+        };        
+#else
+        ESP_ERROR_CHECK(esp_lcd_new_panel_ili9341(panel_io, &panel_config, &panel));
+#endif
+        
+        esp_lcd_panel_reset(panel);
+        esp_lcd_panel_init(panel);
+        esp_lcd_panel_invert_color(panel, DISPLAY_INVERT_COLOR);
+        esp_lcd_panel_swap_xy(panel, DISPLAY_SWAP_XY);
+        esp_lcd_panel_mirror(panel, DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y);
+#ifdef LCD_TYPE_GC9A01_SERIAL
+        panel_config.vendor_config = &gc9107_vendor_config;
+#endif
+        display_ = new SpiLcdDisplay(panel_io, panel,
+                                    DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_OFFSET_X, DISPLAY_OFFSET_Y, DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y, DISPLAY_SWAP_XY);
+    }
 
-                # Papar data langsung di penjuru kiri atas skrin
-                pl.osd_img.draw_string_advanced(10, 10, 22, f"Bil: {jumlah} | Sah: {sah} | Zon: {zon_semasa}", color=(255, 0, 255, 0))
-                pl.osd_img.draw_string_advanced(10, 36, 22, f"Muka W:{w} H:{h} | X:{cx} Y:{cy}", color=(255, 0, 200, 255))
+    void InitializeButtons() {
+        boot_button_.OnClick([this]() {
+            auto& app = Application::GetInstance();
+            if (app.GetDeviceState() == kDeviceStateStarting) {
+                EnterWifiConfigMode();
+                return;
+            }
+            app.ToggleChatState();
+        });
+    }
 
-                if sah >= 4:
-                    # 1. Hantar koordinat anak mata OLED (setiap 150ms)
-                    if time.ticks_diff(now, t_face) > 150:
-                        t_face = now
-                        uart.send(f"$FACE,{cx},{cy},{w},{h}#")
+    void InitializeTools() {
+        static LampController lamp(LAMP_GPIO);
 
-                    # Jeda global 2.5 saat antara arahan utama supaya tidak bertindih
-                    if time.ticks_diff(now, t_arahan) > 2500:
-                        # 2. Muka Sangat Dekat -> Senyum + Dongak
-                        if (w > 210 or h > 230) and time.ticks_diff(now, t_dekat) > 6000:
-                            t_dekat = t_arahan = now
-                            pl.osd_img.draw_string_advanced(10, 68, 28, "AKSI: DEKAT!", color=(255, 255, 0, 0))
-                            uart.send("$DEKAT#")
+        auto& mcp_server = McpServer::GetInstance();
+        mcp_server.AddTool("self.robot.action",
+            "Gerakkan robot dengan aksi (cth: lambai, angguk, gembira, angkat_tangan) dan tahap kekuatan/ketinggian dari 10 hingga 100",
+            PropertyList({
+                Property("aksi", kPropertyTypeString),
+                Property("tahap", kPropertyTypeInteger, 50)
+            }),
+            [](const PropertyList& properties) -> ReturnValue {
+                std::string aksi = properties["aksi"].value<std::string>();
+                int tahap = properties["tahap"].value<int>();
+                std::string mesej = "EMO:" + aksi + ":" + std::to_string(tahap) + "\n";
+                uart_write_bytes(UART_NUM_1, mesej.c_str(), mesej.length());
+                return true;
+            });
+    }
 
-                        # 3. Ramai Tetamu (>= 2 muka) -> Sapa semua
-                        elif jumlah >= 2 and time.ticks_diff(now, t_ramai) > 15000:
-                            t_ramai = t_arahan = now
-                            pl.osd_img.draw_string_advanced(10, 68, 28, f"AKSI: RAMAI ({jumlah})!", color=(255, 0, 255, 255))
-                            uart.send(f"$RAMAI,{jumlah}#")
+public:
+    CompactWifiBoardLCD() :
+        boot_button_(BOOT_BUTTON_GPIO) {
+        InitializeUart();
+        InitializeSpi();
+        InitializeLcdDisplay();
+        InitializeButtons();
+        InitializeTools();
+        if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
+            GetBacklight()->RestoreBrightness();
+        }
+    }
 
-                        # 4. Melintas Penuh (Kiri <240 ke Kanan >400 atau sebaliknya)
-                        elif ((zon_sebelum == "KIRI" and zon_semasa == "KANAN") or (zon_sebelum == "KANAN" and zon_semasa == "KIRI")) and time.ticks_diff(now, t_lintas) > 8000:
-                            t_lintas = t_arahan = now
-                            pl.osd_img.draw_string_advanced(10, 68, 28, "AKSI: MELINTAS!", color=(255, 0, 255, 255))
-                            uart.send("$MELINTAS#")
+    virtual Led* GetLed() override {
+        static SingleLed led(BUILTIN_LED_GPIO);
+        return &led;
+    }
 
-                        # 5. Berdiri / Duduk Stabil di Hadapan (>= 12 bingkai)
-                        elif sah >= 12 and (55 <= w <= 210) and time.ticks_diff(now, t_berdiri) > 12000:
-                            t_berdiri = t_arahan = now
-                            pl.osd_img.draw_string_advanced(10, 68, 28, "AKSI: BERDIRI!", color=(255, 0, 200, 255))
-                            uart.send("$BERDIRI#")
+    virtual AudioCodec* GetAudioCodec() override {
+#ifdef AUDIO_I2S_METHOD_SIMPLEX
+        static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+            AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
+#else
 
-                    if zon_semasa != "TENGAH":
-                        zon_sebelum = zon_semasa
-            else:
-                sah = 0
-                zon_sebelum = "TENGAH"
-                pl.osd_img.draw_string_advanced(10, 10, 24, "Sedia: Mencari Wajah...", color=(255, 255, 255, 0))
-
-            pl.show_image()
-            gc.collect()
-            time.sleep_ms(15)
-    except Exception as e:
-        sys.print_exception(e)
-    finally:
-        face_det.deinit()
-        pl.destroy()
+        static NoAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS, AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
+#endif
+return &audio_codec;
+}
+virtual Display* GetDisplay() override {
+return display_;
+}
+virtual Backlight* GetBacklight() override {
+if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
+static PwmBacklight backlight(DISPLAY_BACKLIGHT_PIN, DISPLAY_BACKLIGHT_OUTPUT_INVERT);
+return &backlight;
+}
+return nullptr;
+}
+};
+DECLARE_BOARD(CompactWifiBoardLCD);
