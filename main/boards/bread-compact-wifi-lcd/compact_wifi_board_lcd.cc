@@ -68,7 +68,7 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
 
-        static void UartRxTask(void* arg) {
+             static void UartRxTask(void* arg) {
         std::string penimbal = "";
         uint8_t bait;
         DeviceState statusTerakhir = kDeviceStateUnknown;
@@ -77,14 +77,13 @@ private:
             auto& app = Application::GetInstance();
             DeviceState statusSemasa = app.GetDeviceState();
             
-            // Letakkan di dalam gelung while (1) pada UartRxTask (compact_wifi_board_lcd.cc):
             static TickType_t masa_akhir_jam = 0;
             if ((xTaskGetTickCount() - masa_akhir_jam) > pdMS_TO_TICKS(15000)) {
                 masa_akhir_jam = xTaskGetTickCount();
                 time_t sekarang;
                 struct tm info_masa;
                 time(&sekarang);
-                localtime_r(&sekarang, &info_masa); // Terus guna waktu tempatan sistem XiaoZhi (07:18)!
+                localtime_r(&sekarang, &info_masa);
             
                 if (info_masa.tm_year + 1900 >= 2025) {
                     char buf_jam[16];
@@ -93,8 +92,7 @@ private:
                 }
             }
 
-
-            // 1. Jika status AI berubah (cth: Standby <-> Listening <-> Speaking), hantar ke ESP32 Utama!
+            // 1. Jika status AI berubah, hantar ke ESP32 Utama
             if (statusSemasa != statusTerakhir) {
                 statusTerakhir = statusSemasa;
                 const char* teksStatus = nullptr;
@@ -117,27 +115,13 @@ private:
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                       size_t pos = penimbal.find("AI:");
-                            if (pos != std::string::npos) {
-                                std::string arahan = penimbal.substr(pos + 3);
-                                if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
-                                    app.WakeWordInvoke(arahan);
-                                }
+                        size_t pos = penimbal.find("AI:");
+                        if (pos != std::string::npos) {
+                            std::string arahan = penimbal.substr(pos + 3);
+                            if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
+                                app.WakeWordInvoke(arahan);
                             }
                         }
-                        else if (penimbal.find("DENGAR") != std::string::npos) {
-                            if (app.GetDeviceState() == kDeviceStateIdle) {
-                                app.Schedule([]() {
-                                    Application::GetInstance().ToggleChatState();
-                                });
-                            }
-                        }
-
-
-
-
-
-
                         penimbal.clear();
                     }
                 } else {
@@ -146,6 +130,8 @@ private:
                 }
             }
         }
+    }
+
     }
 
 
