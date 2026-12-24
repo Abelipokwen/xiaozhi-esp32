@@ -6,7 +6,9 @@
 #include "button.h"
 #include "config.h"
 #include "mcp_server.h"
+#include "lamp_controller.h"
 #include "led/single_led.h"
+#include <esp_lcd_ili9341.h>
 
 #include <esp_log.h>
 #include <driver/i2c_master.h>
@@ -59,14 +61,11 @@ static const gc9a01_lcd_init_cmd_t gc9107_lcd_init_cmds[] = {
 };
 #endif
  
-#define TAG "ESP32-LCD-MarsbearSupport"
+#define TAG "CompactWifiBoardLCD"
 
 class CompactWifiBoardLCD : public WifiBoard {
 private:
     Button boot_button_;
-    Button touch_button_;
-    Button asr_button_;
-
     LcdDisplay* display_;
 
     static void UartRxTask(void* arg) {
@@ -77,7 +76,7 @@ private:
         while (true) {
             auto& app = Application::GetInstance();
             DeviceState statusSemasa = app.GetDeviceState();
-
+            
             static TickType_t masa_akhir_jam = 0;
             if ((xTaskGetTickCount() - masa_akhir_jam) > pdMS_TO_TICKS(15000)) {
                 masa_akhir_jam = xTaskGetTickCount();
@@ -85,7 +84,7 @@ private:
                 struct tm info_masa;
                 time(&sekarang);
                 localtime_r(&sekarang, &info_masa);
-
+            
                 if (info_masa.tm_year + 1900 >= 2025) {
                     char buf_jam[16];
                     snprintf(buf_jam, sizeof(buf_jam), "TIME:%02d:%02d\n", info_masa.tm_hour, info_masa.tm_min);
@@ -93,19 +92,15 @@ private:
                 }
             }
 
-            // 1. Hantar status AI ke ESP32 Utama setiap kali berubah
             if (statusSemasa != statusTerakhir) {
                 statusTerakhir = statusSemasa;
                 const char* teksStatus = nullptr;
 
                 if (statusSemasa == kDeviceStateIdle) {
-                    gpio_set_level(BUILTIN_LED_GPIO, 0);
                     teksStatus = "STATE:IDLE\n";
                 } else if (statusSemasa == kDeviceStateListening) {
-                    gpio_set_level(BUILTIN_LED_GPIO, 1);
                     teksStatus = "STATE:LISTENING\n";
                 } else if (statusSemasa == kDeviceStateSpeaking) {
-                    gpio_set_level(BUILTIN_LED_GPIO, 1);
                     teksStatus = "STATE:SPEAKING\n";
                 }
 
@@ -114,7 +109,6 @@ private:
                 }
             }
 
-            // 2. Baca arahan masuk daripada ESP32 Utama (Pin 21 RX)
             int len = uart_read_bytes(UART_NUM_1, &bait, 1, pdMS_TO_TICKS(50));
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
@@ -122,7 +116,6 @@ private:
                         size_t pos = penimbal.find("AI:");
                         if (pos != std::string::npos) {
                             std::string arahan = penimbal.substr(pos + 3);
-                            // Hanya terima apabila benar-benar IDLE supaya tidak potong percakapan
                             if (!arahan.empty() && app.GetDeviceState() == kDeviceStateIdle) {
                                 app.WakeWordInvoke(arahan);
                             }
@@ -192,7 +185,7 @@ private:
             .init_cmds_size = sizeof(gc9107_lcd_init_cmds) / sizeof(gc9a01_lcd_init_cmd_t),
         };        
 #else
-        ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(panel_io, &panel_config, &panel));
+        ESP_ERROR_CHECK(esp_lcd_new_panel_ili9341(panel_io, &panel_config, &panel));
 #endif
         
         esp_lcd_panel_reset(panel);
@@ -200,7 +193,7 @@ private:
         esp_lcd_panel_invert_color(panel, DISPLAY_INVERT_COLOR);
         esp_lcd_panel_swap_xy(panel, DISPLAY_SWAP_XY);
         esp_lcd_panel_mirror(panel, DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y);
-#ifdef  LCD_TYPE_GC9A01_SERIAL
+#ifdef LCD_TYPE_GC9A01_SERIAL
         panel_config.vendor_config = &gc9107_vendor_config;
 #endif
         display_ = new SpiLcdDisplay(panel_io, panel,
@@ -208,42 +201,19 @@ private:
     }
 
     void InitializeButtons() {
-        gpio_config_t io_conf = {
-            .pin_bit_mask = 1ULL << BUILTIN_LED_GPIO,
-            .mode = GPIO_MODE_OUTPUT,
-            .pull_up_en = GPIO_PULLUP_DISABLE,
-            .pull_down_en = GPIO_PULLDOWN_DISABLE,
-            .intr_type = GPIO_INTR_DISABLE
-        };
-        gpio_config(&io_conf);
-
         boot_button_.OnClick([this]() {
             auto& app = Application::GetInstance();
             if (app.GetDeviceState() == kDeviceStateStarting) {
                 EnterWifiConfigMode();
                 return;
             }
-            gpio_set_level(BUILTIN_LED_GPIO, 1);
             app.ToggleChatState();
-        });
-
-        asr_button_.OnClick([this]() {
-            std::string wake_word="你好小智";
-            Application::GetInstance().WakeWordInvoke(wake_word);
-        });
-
-        touch_button_.OnPressDown([this]() {
-            gpio_set_level(BUILTIN_LED_GPIO, 1);
-            Application::GetInstance().StartListening();
-        });
-
-        touch_button_.OnPressUp([this]() {
-            gpio_set_level(BUILTIN_LED_GPIO, 0);
-            Application::GetInstance().StopListening();
         });
     }
 
     void InitializeTools() {
+        static LampController lamp(LAMP_GPIO);
+
         auto& mcp_server = McpServer::GetInstance();
         mcp_server.AddTool("self.robot.action",
             "Gerakkan robot dengan aksi (cth: lambai, angguk, gembira, angkat_tangan) dan tahap kekuatan/ketinggian dari 10 hingga 100",
@@ -256,34 +226,43 @@ private:
                 int tahap = properties["tahap"].value<int>();
                 std::string mesej = "EMO:" + aksi + ":" + std::to_string(tahap) + "\n";
                 uart_write_bytes(UART_NUM_1, mesej.c_str(), mesej.length());
-return true;
-});
-}
+                return true;
+            });
+    }
+
 public:
-CompactWifiBoardLCD() : WifiBoard(),
-boot_button_(BOOT_BUTTON_GPIO), touch_button_(TOUCH_BUTTON_GPIO), asr_button_(ASR_BUTTON_GPIO) {
-InitializeUart();
-InitializeSpi();
-InitializeLcdDisplay();
-InitializeButtons();
-InitializeTools();
-if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
-GetBacklight()->RestoreBrightness();
-}
-}
-virtual AudioCodec* GetAudioCodec() override {
+    CompactWifiBoardLCD() :
+        boot_button_(BOOT_BUTTON_GPIO) {
+        InitializeUart();
+        InitializeSpi();
+        InitializeLcdDisplay();
+        InitializeButtons();
+        InitializeTools();
+        if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
+            GetBacklight()->RestoreBrightness();
+        }
+    }
+
+    virtual Led* GetLed() override {
+        static SingleLed led(BUILTIN_LED_GPIO);
+        return &led;
+    }
+
+    virtual AudioCodec* GetAudioCodec() override {
 #ifdef AUDIO_I2S_METHOD_SIMPLEX
-static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
-AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
+        static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+            AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
 #else
-static NoAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
-AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS, AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
+        static NoAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+            AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS, AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
 #endif
-return &audio_codec;
-}
-virtual Display* GetDisplay() override {
-return display_;
-}
+        return &audio_codec;
+    }
+
+    virtual Display* GetDisplay() override {
+        return display_;
+    }
+
 virtual Backlight* GetBacklight() override {
 if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
 static PwmBacklight backlight(DISPLAY_BACKLIGHT_PIN, DISPLAY_BACKLIGHT_OUTPUT_INVERT);
