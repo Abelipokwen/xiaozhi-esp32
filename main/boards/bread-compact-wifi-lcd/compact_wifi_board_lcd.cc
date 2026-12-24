@@ -117,14 +117,20 @@ private:
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                      size_t pos = penimbal.find("AI:");
+                                             size_t pos = penimbal.find("AI:");
                         if (pos != std::string::npos) {
                             std::string arahan = penimbal.substr(pos + 3);
-                            // Tolak HANYA apabila sedang SPEAKING (IDLE & LISTENING dibenarkan)
                             if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
                                 app.WakeWordInvoke(arahan);
                             }
                         }
+                        // TAMBAHAN: Aktifkan mod mendengar (LISTENING) terus tanpa "Hai ESP"
+                        else if (penimbal.find("DENGAR") != std::string::npos) {
+                            if (app.GetDeviceState() == kDeviceStateIdle) {
+                                app.ToggleChatState(); // Tukar IDLE -> LISTENING serta-merta!
+                            }
+                        }
+
 
 
 
