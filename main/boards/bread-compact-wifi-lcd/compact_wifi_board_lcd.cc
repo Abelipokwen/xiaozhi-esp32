@@ -117,23 +117,23 @@ private:
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                       size_t pos = penimbal.find("AI:");
+                     size_t pos = penimbal.find("AI:");
                         if (pos != std::string::npos) {
                             std::string arahan = penimbal.substr(pos + 3);
                             if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
-                                app.Schedule([&app, arahan]() {
-                                    app.WakeWordInvoke(arahan);
+                                app.Schedule([arahan]() {
+                                    Application::GetInstance().WakeWordInvoke(arahan);
                                 });
                             }
                         }
-                        // BETUL: Jadualkan ToggleChatState ke main loop supaya mikrofon benar-benar aktif!
                         else if (penimbal.find("DENGAR") != std::string::npos) {
                             if (app.GetDeviceState() == kDeviceStateIdle) {
-                                app.Schedule([&app]() {
-                                    app.ToggleChatState();
+                                app.Schedule([]() {
+                                    Application::GetInstance().ToggleChatState();
                                 });
                             }
                         }
+
 
 
 
