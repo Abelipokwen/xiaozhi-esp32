@@ -132,15 +132,6 @@ private:
         }
     }
 
-    }
-
-
-
-
-
-
-
-
     void InitializeUart() {
         uart_config_t uart_config = {
             .baud_rate = 9600,
