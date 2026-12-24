@@ -117,13 +117,12 @@ private:
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                     size_t pos = penimbal.find("AI:");
-                        if (pos != std::string::npos) {
-                            std::string arahan = penimbal.substr(pos + 3);
-                            if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
-                                app.Schedule([arahan]() {
-                                    Application::GetInstance().WakeWordInvoke(arahan);
-                                });
+                       size_t pos = penimbal.find("AI:");
+                            if (pos != std::string::npos) {
+                                std::string arahan = penimbal.substr(pos + 3);
+                                if (!arahan.empty() && app.GetDeviceState() != kDeviceStateSpeaking) {
+                                    app.WakeWordInvoke(arahan);
+                                }
                             }
                         }
                         else if (penimbal.find("DENGAR") != std::string::npos) {
