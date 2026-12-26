@@ -113,18 +113,29 @@ private:
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                        size_t pos = penimbal.find("AI:");
+                      size_t pos = penimbal.find("AI:");
                         if (pos != std::string::npos) {
                             std::string arahan = penimbal.substr(pos + 3);
-                            if (!arahan.empty() && app.GetDeviceState() == kDeviceStateIdle) {
-                                app.WakeWordInvoke(arahan);
+                            if (!arahan.empty()) {
+                                DeviceState st = app.GetDeviceState();
+                                if (st == kDeviceStateIdle) {
+                                    app.Schedule([arahan]() {
+                                        Application::GetInstance().WakeWordInvoke(arahan);
+                                    });
+                                } else if (st == kDeviceStateListening) {
+                                    // Tutup sebentar mod LISTENING, kemudian terus hantar sapaan!
+                                    app.Schedule([]() {
+                                        Application::GetInstance().ToggleChatState();
+                                    });
+                                    vTaskDelay(pdMS_TO_TICKS(150));
+                                    app.Schedule([arahan]() {
+                                        Application::GetInstance().WakeWordInvoke(arahan);
+                                    });
+                                }
                             }
                         }
                         penimbal.clear();
-                    }
-                } else {
-                    penimbal += (char)bait;
-                    if (penimbal.length() > 250) penimbal.clear();
+
                 }
             }
         }
