@@ -113,7 +113,7 @@ private:
             if (len > 0) {
                 if (bait == '\n' || bait == '\r') {
                     if (!penimbal.empty()) {
-                      size_t pos = penimbal.find("AI:");
+                        size_t pos = penimbal.find("AI:");
                         if (pos != std::string::npos) {
                             std::string arahan = penimbal.substr(pos + 3);
                             if (!arahan.empty()) {
@@ -123,7 +123,6 @@ private:
                                         Application::GetInstance().WakeWordInvoke(arahan);
                                     });
                                 } else if (st == kDeviceStateListening) {
-                                    // Tutup sebentar mod LISTENING, kemudian terus hantar sapaan!
                                     app.Schedule([]() {
                                         Application::GetInstance().ToggleChatState();
                                     });
@@ -135,7 +134,10 @@ private:
                             }
                         }
                         penimbal.clear();
-
+                    }
+                } else {
+                    penimbal += (char)bait;
+                    if (penimbal.length() > 250) penimbal.clear();
                 }
             }
         }
@@ -227,7 +229,7 @@ private:
 
         auto& mcp_server = McpServer::GetInstance();
         mcp_server.AddTool("self.robot.action",
-            "Gerakkan robot dengan aksi (cth: lambai, angguk, gembira, angkat_tangan) dan tahap kekuatan/ketinggian dari 10 hingga 100",
+            "Gerakkan robot dengan aksi (cth: ambil, lepas, lambai, angguk, gembira, angkat_tangan) dan tahap kekuatan/ketinggian dari 10 hingga 100",
             PropertyList({
                 Property("aksi", kPropertyTypeString),
                 Property("tahap", kPropertyTypeInteger, 50)
@@ -254,26 +256,23 @@ public:
         }
     }
 
-    virtual Led* GetLed() override {
-        static SingleLed led(BUILTIN_LED_GPIO);
-        return &led;
-    }
-
-    virtual AudioCodec* GetAudioCodec() override {
+virtual Led* GetLed() override {
+static SingleLed led(BUILTIN_LED_GPIO);
+return &led;
+}
+virtual AudioCodec* GetAudioCodec() override {
 #ifdef AUDIO_I2S_METHOD_SIMPLEX
-        static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
-            AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
+static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
 #else
-        static NoAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
-            AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS, AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
+static NoAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS, AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
 #endif
-        return &audio_codec;
-    }
-
-    virtual Display* GetDisplay() override {
-        return display_;
-    }
-
+return &audio_codec;
+}
+virtual Display* GetDisplay() override {
+return display_;
+}
 virtual Backlight* GetBacklight() override {
 if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
 static PwmBacklight backlight(DISPLAY_BACKLIGHT_PIN, DISPLAY_BACKLIGHT_OUTPUT_INVERT);
