@@ -70,7 +70,7 @@ private:
 
     static void UartRxTask(void* arg) {
         std::string penimbal = "";
-        uint8_t bait;
+        uint8_t buf[128];
         DeviceState statusTerakhir = kDeviceStateUnknown;
 
         while (true) {
@@ -109,35 +109,26 @@ private:
                 }
             }
 
-            int len = uart_read_bytes(UART_NUM_1, &bait, 1, pdMS_TO_TICKS(50));
+            // Baca arahan masuk secara blok (sehingga 128 bait sekali gus) supaya ayat panjang tidak terputus
+            int len = uart_read_bytes(UART_NUM_1, buf, sizeof(buf) - 1, pdMS_TO_TICKS(20));
             if (len > 0) {
-                if (bait == '\n' || bait == '\r') {
-                    if (!penimbal.empty()) {
-                        size_t pos = penimbal.find("AI:");
-                        if (pos != std::string::npos) {
-                            std::string arahan = penimbal.substr(pos + 3);
-                            if (!arahan.empty()) {
-                                DeviceState st = app.GetDeviceState();
-                                if (st == kDeviceStateIdle) {
-                                    app.Schedule([arahan]() {
-                                        Application::GetInstance().WakeWordInvoke(arahan);
-                                    });
-                                } else if (st == kDeviceStateListening) {
-                                    app.Schedule([]() {
-                                        Application::GetInstance().ToggleChatState();
-                                    });
-                                    vTaskDelay(pdMS_TO_TICKS(150));
-                                    app.Schedule([arahan]() {
-                                        Application::GetInstance().WakeWordInvoke(arahan);
-                                    });
+                for (int i = 0; i < len; i++) {
+                    char ch = (char)buf[i];
+                    if (ch == '\n' || ch == '\r') {
+                        if (!penimbal.empty()) {
+                            size_t pos = penimbal.find("AI:");
+                            if (pos != std::string::npos) {
+                                std::string arahan = penimbal.substr(pos + 3);
+                                if (!arahan.empty() && app.GetDeviceState() == kDeviceStateIdle) {
+                                    app.WakeWordInvoke(arahan);
                                 }
                             }
+                            penimbal.clear();
                         }
-                        penimbal.clear();
+                    } else {
+                        penimbal += ch;
+                        if (penimbal.length() > 500) penimbal.clear();
                     }
-                } else {
-                    penimbal += (char)bait;
-                    if (penimbal.length() > 250) penimbal.clear();
                 }
             }
         }
@@ -152,7 +143,7 @@ private:
             .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
             .source_clk = UART_SCLK_DEFAULT,
         };
-        uart_driver_install(UART_NUM_1, 1024, 0, 0, NULL, 0);
+        uart_driver_install(UART_NUM_1, 2048, 0, 0, NULL, 0);
         uart_param_config(UART_NUM_1, &uart_config);
         uart_set_pin(UART_NUM_1, GPIO_NUM_17, GPIO_NUM_21, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
@@ -256,16 +247,18 @@ public:
         }
     }
 
-virtual Led* GetLed() override {
-static SingleLed led(BUILTIN_LED_GPIO);
-return &led;
-}
-virtual AudioCodec* GetAudioCodec() override {
+    virtual Led* GetLed() override {
+        static SingleLed led(BUILTIN_LED_GPIO);
+        return &led;
+    }
+
+    virtual AudioCodec* GetAudioCodec() override {
 #ifdef AUDIO_I2S_METHOD_SIMPLEX
-static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
-AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
+        static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+            AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
 #else
-static NoAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+
+        static NoAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
 AUDIO_I2S_GPIO_BCLK, AUDIO_I2S_GPIO_WS, AUDIO_I2S_GPIO_DOUT, AUDIO_I2S_GPIO_DIN);
 #endif
 return &audio_codec;
